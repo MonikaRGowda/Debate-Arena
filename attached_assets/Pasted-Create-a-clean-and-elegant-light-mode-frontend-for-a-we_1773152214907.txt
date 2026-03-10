@@ -1,0 +1,128 @@
+Create a clean and elegant **light-mode frontend** for a web application called **“Real-Time Debate Arena.”**
+
+The application allows students to join debate rooms and argue **FOR or AGAINST** a topic in real time.
+
+Design the interface using **React + HTML + CSS** with a calm, readable design suitable for academic use and presentations.
+
+DESIGN STYLE
+
+* Light mode only
+* Minimal and professional
+* Calm academic atmosphere
+* Large readable fonts
+* Spacious layout
+* Large accessible buttons
+
+COLOR PALETTE (LIGHT AND SOFT)
+
+Background:
+
+* Soft off-white (#F8F9FB)
+
+Primary accent:
+
+* Calm blue (#4A6FA5)
+
+Secondary accent:
+
+* Muted coral (#E07A5F)
+
+Panels:
+
+* Light gray (#EEF1F5)
+
+Text:
+
+* Dark gray (#2E2E2E)
+
+Buttons:
+
+* Soft blue for primary actions
+* Light coral for opposing side actions
+
+FONTS
+
+* Large headings (36–48px)
+* Clear body text (16–18px)
+* Use modern sans-serif fonts such as Inter, Poppins, or Roboto
+
+PAGES / COMPONENTS
+
+1. LANDING PAGE
+
+Top heading:
+“Real-Time Debate Arena”
+
+Subtitle:
+“Join a room. Pick a side. Make your argument.”
+
+Centered layout with two large rounded buttons:
+
+* Create Debate Room
+* Join Debate Room
+
+Include subtle card-style containers with soft shadows.
+
+2. DEBATE ROOM PAGE
+
+Three-column layout.
+
+LEFT PANEL – FOR SIDE
+
+* Title: “FOR”
+* Soft blue background highlight
+* List of participants supporting the topic
+* Blue vote indicator
+
+CENTER PANEL – DEBATE AREA
+
+* Debate topic displayed in large text
+* Countdown timer for speaking turns
+* Argument input box
+* Send button
+
+RIGHT PANEL – AGAINST SIDE
+
+* Title: “AGAINST”
+* Soft coral highlight
+* List of opposing participants
+* Coral vote indicator
+
+3. AUDIENCE VOTING SECTION
+
+Below the debate area:
+
+Two large buttons
+
+* Vote FOR
+* Vote AGAINST
+
+Display a horizontal vote progress bar showing percentages.
+
+4. LIVE CHAT PANEL
+
+* Scrollable message list
+* Light message bubbles
+* User names and timestamps
+* Input field with large send button
+
+UI REQUIREMENTS
+
+* Large rounded buttons
+* High readability
+* Soft shadows instead of strong borders
+* Good spacing between sections
+* Clear distinction between FOR and AGAINST sides
+* Responsive layout
+
+EXTRA FEATURES
+
+* Animated countdown timer
+* Highlight active speaker
+* Smooth hover effects on buttons
+* Clean academic feel suitable for an Internet Applications mini project
+
+OUTPUT
+
+Provide React components, HTML structure, and CSS styling for this frontend.
+Ensure the design is simple, elegant, and easy to present in a classroom demonstration.
