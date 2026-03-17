@@ -1,0 +1,14 @@
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+[1G[0K1:15:02 PM [express] serving on port 5000
+1:15:07 PM [express] POST /api/rooms 201 in 896ms :: {"id":1,"code":"42C428","topic":"AI will take away all jobs","status":"waiting","createdAt":"2026-03-17T13:15:07.506Z"}
+1:15:07 PM [express] POST /api/rooms/42C428/join 201 in 14ms :: {"id":1,"roomId":1,"name":"monika","side":"for","joinedAt":"2026-03-17T13:15:07.872Z"}
+1:15:13 PM [express] GET /api/rooms/42C428 200 in 2ms :: {"id":1,"code":"42C428","topic":"AI will take away all jobs","status":"waiting","createdAt":"2026-03-17T13:15:07.506Z"}
+1:15:13 PM [express] GET /api/rooms/42C428 304 in 2ms :: {"id":1,"code":"42C428","topic":"AI will take away all jobs","status":"waiting","createdAt":"2026-03-17T13:15:07.506Z"}
+1:15:14 PM [express] GET /api/rooms/42C428/participants 200 in 4ms :: [{"id":1,"roomId":1,"name":"monika","side":"for","joinedAt":"2026-03-17T13:15:07.872Z"}]
+1:15:14 PM [express] GET /api/rooms/42C428/messages 200 in 4ms :: []
+1:15:14 PM [express] GET /api/rooms/42C428/votes 200 in 4ms :: {"for":0,"against":0}
+1:15:22 PM [express] POST /api/rooms/42C428/messages 201 in 6ms :: {"id":1,"roomId":1,"participantId":1,"content":"i think ai is smart","createdAt":"2026-03-17T13:15:22.588Z"}
+1:15:38 PM [express] POST /api/rooms/42C428/vote 200 in 18ms :: {"success":true}
