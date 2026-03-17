@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Debate Room – Debate Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="room-page">
+
+<!-- Join overlay (shown if no session) -->
+<div class="overlay" id="join-overlay">
+  <div class="overlay-card">
+    <div style="text-align:center; font-size:2.2rem; margin-bottom:8px;">⚔️</div>
+    <h2>Join the Debate</h2>
+    <p class="subtitle" id="overlay-topic">Loading topic…</p>
+
+    <div id="overlay-alert" class="alert alert-error"></div>
+
+    <div class="form-group">
+      <label for="overlay-name">Your Name</label>
+      <input type="text" id="overlay-name" placeholder="e.g. Alex" maxlength="40" />
+    </div>
+    <div class="form-group">
+      <label>Pick Your Side</label>
+      <div class="side-selector">
+        <button class="side-btn" data-side="for" onclick="selectSide('for')">👍 FOR</button>
+        <button class="side-btn" data-side="against" onclick="selectSide('against')">👎 AGAINST</button>
+        <button class="side-btn" data-side="audience" onclick="selectSide('audience')">👀 Audience</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="overlay-join-btn" onclick="overlayJoin()">Enter Arena →</button>
+    <a href="/" class="btn btn-ghost" style="display:block; margin-top:10px; text-align:center; text-decoration:none; padding:12px; border-radius:12px; font-size:0.9rem; color:#666;">← Back to home</a>
+  </div>
+</div>
+
+<!-- Main room UI -->
+<div class="room-wrapper" id="room-ui" style="display:none;">
+  <div class="room-header">
+    <a href="/" style="color:rgba(255,255,255,0.7); text-decoration:none; font-size:0.85rem; flex-shrink:0;">⚔️</a>
+    <h2 id="header-topic">Loading…</h2>
+    <div class="code-badge" id="header-code">——</div>
+    <div class="you-badge" id="header-you">You</div>
+  </div>
+
+  <div class="room-grid">
+    <!-- FOR panel -->
+    <div class="panel-for">
+      <div class="panel-title">👍 FOR</div>
+      <div id="for-list"><p class="empty-panel-text">No debaters yet</p></div>
+    </div>
+
+    <!-- CENTER panel -->
+    <div class="panel-center">
+      <div class="topic-bar">
+        <p>Debate Topic</p>
+        <h3 id="center-topic">…</h3>
+      </div>
+
+      <!-- Voting -->
+      <div class="voting-section">
+        <div class="vote-labels">
+          <span id="for-pct">FOR 0%</span>
+          <span id="against-pct">AGAINST 0%</span>
+        </div>
+        <div class="vote-progress">
+          <div class="vote-bar-for" id="vote-bar" style="width:50%"></div>
+        </div>
+        <div class="vote-btns">
+          <button class="btn btn-primary" id="vote-for-btn" onclick="submitVote('for')">👍 Vote FOR</button>
+          <button class="btn btn-coral" id="vote-against-btn" onclick="submitVote('against')">👎 Vote AGAINST</button>
+        </div>
+      </div>
+
+      <!-- Chat -->
+      <div class="chat-section">
+        <div class="chat-messages" id="chat-messages">
+          <div style="text-align:center; color:rgba(255,255,255,0.5); font-size:0.82rem; padding:20px 0;">
+            The debate begins here…
+          </div>
+        </div>
+        <div class="chat-input-bar">
+          <input type="text" id="chat-input" placeholder="Say something…" maxlength="500"
+            onkeydown="if(event.key==='Enter') sendMessage()" />
+          <button id="send-btn" onclick="sendMessage()">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AGAINST panel -->
+    <div class="panel-against">
+      <div class="panel-title">👎 AGAINST</div>
+      <div id="against-list"><p class="empty-panel-text">No debaters yet</p></div>
+      <div style="margin-top:auto; padding-top:12px;">
+        <div class="panel-title" style="background:rgba(124,58,237,0.15); color:#5b21b6;">👀 Audience</div>
+        <div id="audience-list"><p class="empty-panel-text">No audience yet</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Socket.IO client from CDN -->
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+  // ── State ──────────────────────────────────────────────
+  const urlParams = new URLSearchParams(window.location.search);
+  const roomCode = (urlParams.get('code') || '').toUpperCase();
+  if (!roomCode) window.location.href = '/';
+
+  let session = null;
+  let participants = [];
+  let hasVoted = false;
+  let socket = null;
+
+  // ── Overlay ────────────────────────────────────────────
+  let overlaySelectedSide = null;
+
+  function selectSide(side) {
+    overlaySelectedSide = side;
+    document.querySelectorAll('#join-overlay .side-btn').forEach(b => {
+      b.classList.remove('active-for', 'active-against', 'active-audience');
+    });
+    document.querySelector(`#join-overlay [data-side="${side}"]`).classList.add(`active-${side}`);
+  }
+
+  function showOverlayAlert(msg) {
+    const el = document.getElementById('overlay-alert');
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+
+  async function overlayJoin() {
+    const name = document.getElementById('overlay-name').value.trim();
+    if (!name) return showOverlayAlert('Please enter your name.');
+    if (!overlaySelectedSide) return showOverlayAlert('Please pick a side.');
+
+    const btn = document.getElementById('overlay-join-btn');
+    btn.innerHTML = '<span class="spinner"></span>Joining…';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(`/api/rooms/${roomCode}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, side: overlaySelectedSide })
+      });
+      if (!res.ok) throw new Error('Failed to join');
+      const participant = await res.json();
+
+      session = { participantId: participant.id, name, side: overlaySelectedSide };
+      sessionStorage.setItem(`debate_${roomCode}`, JSON.stringify(session));
+
+      hideOverlay();
+    } catch(e) {
+      showOverlayAlert('Failed to join. Please try again.');
+      btn.innerHTML = 'Enter Arena →';
+      btn.disabled = false;
+    }
+  }
+
+  function hideOverlay() {
+    document.getElementById('join-overlay').style.display = 'none';
+    document.getElementById('room-ui').style.display = 'flex';
+    initRoom();
+  }
+
+  // ── Room init ──────────────────────────────────────────
+  async function initRoom() {
+    // Update header
+    document.getElementById('header-code').textContent = roomCode;
+    document.getElementById('header-you').textContent = `${session.name} (${session.side})`;
+
+    // Fetch room info
+    try {
+      const roomRes = await fetch(`/api/rooms/${roomCode}`);
+      if (!roomRes.ok) { window.location.href = '/'; return; }
+      const room = await roomRes.json();
+      document.getElementById('header-topic').textContent = room.topic;
+      document.getElementById('center-topic').textContent = room.topic;
+    } catch(e) {}
+
+    // Fetch participants
+    await refreshParticipants();
+
+    // Fetch messages
+    await refreshMessages();
+
+    // Fetch votes
+    await refreshVotes();
+
+    // Connect socket
+    connectSocket();
+  }
+
+  // ── Socket.IO ──────────────────────────────────────────
+  function connectSocket() {
+    socket = io({ path: '/api/socket', transports: ['websocket', 'polling'] });
+
+    socket.on('connect', () => {
+      socket.emit('join_room', roomCode);
+    });
+
+    socket.on('user_joined', (participant) => {
+      if (!participants.find(p => p.id === participant.id)) {
+        participants.push(participant);
+      }
+      renderParticipants();
+      addSystemMessage(`${participant.name} joined as ${participant.side}`);
+    });
+
+    socket.on('message_received', (message) => {
+      addChatMessage(message);
+    });
+
+    socket.on('vote_updated', (votes) => {
+      renderVotes(votes);
+    });
+
+    socket.on('disconnect', () => {
+      console.log('Disconnected from server');
+    });
+  }
+
+  // ── Participants ───────────────────────────────────────
+  async function refreshParticipants() {
+    try {
+      const res = await fetch(`/api/rooms/${roomCode}/participants`);
+      if (!res.ok) return;
+      participants = await res.json();
+      renderParticipants();
+    } catch(e) {}
+  }
+
+  function renderParticipants() {
+    renderSideList('for-list', 'for', 'for-avatar');
+    renderSideList('against-list', 'against', 'against-avatar');
+    renderSideList('audience-list', 'audience', 'audience-avatar');
+  }
+
+  function renderSideList(containerId, side, avatarClass) {
+    const list = participants.filter(p => p.side === side);
+    const el = document.getElementById(containerId);
+    if (!list.length) {
+      el.innerHTML = `<p class="empty-panel-text">None yet</p>`;
+      return;
+    }
+    el.innerHTML = list.map(p => {
+      const isMe = session && p.id === session.participantId;
+      const initials = p.name.slice(0, 2).toUpperCase();
+      return `<div class="participant-item">
+        <div class="participant-avatar ${avatarClass}">${initials}</div>
+        <span>${p.name}${isMe ? ' (you)' : ''}</span>
+        ${isMe ? '<div class="you-dot"></div>' : ''}
+      </div>`;
+    }).join('');
+  }
+
+  // ── Messages ───────────────────────────────────────────
+  async function refreshMessages() {
+    try {
+      const res = await fetch(`/api/rooms/${roomCode}/messages`);
+      if (!res.ok) return;
+      const msgs = await res.json();
+      const container = document.getElementById('chat-messages');
+      container.innerHTML = '';
+      if (!msgs.length) {
+        container.innerHTML = `<div style="text-align:center; color:rgba(255,255,255,0.5); font-size:0.82rem; padding:20px 0;">The debate begins here…</div>`;
+        return;
+      }
+      msgs.forEach(m => addChatMessage(m, false));
+      container.scrollTop = container.scrollHeight;
+    } catch(e) {}
+  }
+
+  function addChatMessage(msg, scroll = true) {
+    const container = document.getElementById('chat-messages');
+
+    // Remove empty placeholder
+    const placeholder = container.querySelector('div[style*="text-align:center"]');
+    if (placeholder) placeholder.remove();
+
+    const isMe = session && msg.participantId === session.participantId;
+    const sender = participants.find(p => p.id === msg.participantId);
+    const name = sender ? sender.name : 'Unknown';
+    const side = sender ? sender.side : 'audience';
+
+    const sideDot = `<span class="msg-side-dot msg-side-${side}"></span>`;
+    const time = new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const bubble = document.createElement('div');
+    bubble.className = `msg-bubble${isMe ? ' msg-mine' : ''}`;
+    bubble.innerHTML = `
+      <div class="msg-meta">${sideDot} ${name} · ${time}</div>
+      <div class="msg-text">${escapeHtml(msg.content)}</div>
+    `;
+    container.appendChild(bubble);
+    if (scroll) container.scrollTop = container.scrollHeight;
+  }
+
+  function addSystemMessage(text) {
+    const container = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.style.cssText = 'text-align:center; color:rgba(255,255,255,0.55); font-size:0.75rem; padding:4px 0;';
+    el.textContent = `• ${text}`;
+    container.appendChild(el);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  async function sendMessage() {
+    if (!session) return;
+    const input = document.getElementById('chat-input');
+    const content = input.value.trim();
+    if (!content) return;
+
+    input.value = '';
+    document.getElementById('send-btn').disabled = true;
+
+    try {
+      await fetch(`/api/rooms/${roomCode}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ participantId: session.participantId, content })
+      });
+    } catch(e) {}
+
+    document.getElementById('send-btn').disabled = false;
+    input.focus();
+  }
+
+  // ── Voting ─────────────────────────────────────────────
+  async function refreshVotes() {
+    try {
+      const res = await fetch(`/api/rooms/${roomCode}/votes`);
+      if (!res.ok) return;
+      const votes = await res.json();
+      renderVotes(votes);
+    } catch(e) {}
+  }
+
+  function renderVotes(votes) {
+    const total = (votes.for || 0) + (votes.against || 0);
+    const forPct = total ? Math.round((votes.for / total) * 100) : 50;
+    const againstPct = total ? Math.round((votes.against / total) * 100) : 50;
+
+    document.getElementById('vote-bar').style.width = `${forPct}%`;
+    document.getElementById('for-pct').textContent = `👍 FOR ${forPct}% (${votes.for || 0})`;
+    document.getElementById('against-pct').textContent = `👎 AGAINST ${againstPct}% (${votes.against || 0})`;
+  }
+
+  async function submitVote(vote) {
+    if (!session || hasVoted) return;
+
+    try {
+      await fetch(`/api/rooms/${roomCode}/vote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ participantId: session.participantId, vote })
+      });
+      hasVoted = true;
+      document.getElementById('vote-for-btn').disabled = true;
+      document.getElementById('vote-against-btn').disabled = true;
+      document.getElementById('vote-for-btn').textContent = vote === 'for' ? '✅ Voted FOR' : '👍 Vote FOR';
+      document.getElementById('vote-against-btn').textContent = vote === 'against' ? '✅ Voted AGAINST' : '👎 Vote AGAINST';
+    } catch(e) {}
+  }
+
+  // ── Helpers ────────────────────────────────────────────
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Bootstrap ──────────────────────────────────────────
+  async function bootstrap() {
+    // Load existing session
+    const saved = sessionStorage.getItem(`debate_${roomCode}`);
+    if (saved) {
+      try { session = JSON.parse(saved); } catch(e) { session = null; }
+    }
+
+    // Load room topic for overlay
+    try {
+      const res = await fetch(`/api/rooms/${roomCode}`);
+      if (!res.ok) { window.location.href = '/'; return; }
+      const room = await res.json();
+      document.getElementById('overlay-topic').textContent = `"${room.topic}"`;
+    } catch(e) {}
+
+    if (session) {
+      hideOverlay();
+    }
+    // else overlay stays visible
+  }
+
+  bootstrap();
+</script>
+</body>
+</html>

@@ -14,6 +14,8 @@ export async function registerRoutes(
   // Set up Socket.IO
   const io = new SocketIOServer(httpServer, {
     path: "/api/socket",
+    cors: { origin: "*" },
+    transports: ["websocket", "polling"],
   });
 
   io.on("connection", (socket) => {

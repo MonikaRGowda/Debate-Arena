@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Join Debate Room – Debate Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="card">
+    <a href="/" class="back-link">← Back to home</a>
+
+    <div class="logo"><span class="logo-icon">🚀</span></div>
+    <h1>Join a Room</h1>
+    <p class="subtitle">Enter the room code shared with you, pick a name, and choose your side.</p>
+
+    <div id="alert" class="alert alert-error"></div>
+
+    <!-- Step 1: Room code lookup -->
+    <div id="step-code">
+      <div class="form-group">
+        <label for="room-code">Room Code</label>
+        <input type="text" id="room-code" placeholder="e.g. A3F9C2" maxlength="6" 
+          style="text-transform:uppercase; letter-spacing:4px; font-size:1.3rem; font-weight:700;"
+          oninput="this.value=this.value.toUpperCase()" />
+      </div>
+      <button class="btn btn-primary" onclick="lookupRoom()">Find Room →</button>
+    </div>
+
+    <!-- Step 2: Pick name + side -->
+    <div id="step-join" style="display:none;">
+      <div class="room-code-box">
+        <div class="room-code-label">Debate Topic</div>
+        <div id="room-topic" style="font-size:1.05rem; font-weight:700; color:#333; margin-top:4px;"></div>
+        <div style="margin-top:8px; font-size:0.75rem; color:#888;">Code: <span id="code-display" style="font-weight:700; letter-spacing:2px;"></span></div>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Your Name</label>
+        <input type="text" id="name" placeholder="e.g. Jordan" maxlength="40" />
+      </div>
+
+      <div class="form-group">
+        <label>Your Side</label>
+        <div class="side-selector">
+          <button class="side-btn" data-side="for" onclick="selectSide('for')">👍 FOR</button>
+          <button class="side-btn" data-side="against" onclick="selectSide('against')">👎 AGAINST</button>
+          <button class="side-btn" data-side="audience" onclick="selectSide('audience')">👀 Audience</button>
+        </div>
+      </div>
+
+      <button class="btn btn-coral" id="join-btn" onclick="joinRoom()">
+        Join Debate →
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let selectedSide = null;
+    let currentRoomCode = null;
+
+    // Pre-fill code from URL param if any
+    const urlParams = new URLSearchParams(window.location.search);
+    const codeParam = urlParams.get('code');
+    if (codeParam) {
+      document.getElementById('room-code').value = codeParam.toUpperCase();
+      lookupRoom();
+    }
+
+    function selectSide(side) {
+      selectedSide = side;
+      document.querySelectorAll('.side-btn').forEach(b => {
+        b.classList.remove('active-for', 'active-against', 'active-audience');
+      });
+      document.querySelector(`[data-side="${side}"]`).classList.add(`active-${side}`);
+    }
+
+    function showAlert(msg) {
+      const el = document.getElementById('alert');
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+    function hideAlert() {
+      document.getElementById('alert').classList.remove('show');
+    }
+
+    async function lookupRoom() {
+      const code = document.getElementById('room-code').value.trim().toUpperCase();
+      if (!code || code.length < 4) return showAlert('Please enter a valid room code.');
+
+      hideAlert();
+
+      try {
+        const res = await fetch(`/api/rooms/${code}`);
+        if (res.status === 404) return showAlert('Room not found. Check the code and try again.');
+        if (!res.ok) throw new Error('Error fetching room');
+        const room = await res.json();
+
+        currentRoomCode = room.code;
+        document.getElementById('room-topic').textContent = room.topic;
+        document.getElementById('code-display').textContent = room.code;
+
+        document.getElementById('step-code').style.display = 'none';
+        document.getElementById('step-join').style.display = 'block';
+      } catch (e) {
+        showAlert('Something went wrong. Please try again.');
+      }
+    }
+
+    async function joinRoom() {
+      const name = document.getElementById('name').value.trim();
+      if (!name) return showAlert('Please enter your name.');
+      if (!selectedSide) return showAlert('Please pick a side.');
+
+      hideAlert();
+      const btn = document.getElementById('join-btn');
+      btn.innerHTML = '<span class="spinner"></span>Joining…';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`/api/rooms/${currentRoomCode}/join`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, side: selectedSide })
+        });
+        if (!res.ok) throw new Error('Failed to join');
+        const participant = await res.json();
+
+        // Save session
+        sessionStorage.setItem(`debate_${currentRoomCode}`, JSON.stringify({
+          participantId: participant.id,
+          name,
+          side: selectedSide
+        }));
+
+        window.location.href = `/room.html?code=${currentRoomCode}`;
+      } catch (e) {
+        showAlert('Failed to join room. Please try again.');
+        btn.innerHTML = 'Join Debate →';
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

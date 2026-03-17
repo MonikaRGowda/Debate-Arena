@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Debate Room – Debate Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="card">
+    <a href="/" class="back-link">← Back to home</a>
+
+    <div class="logo"><span class="logo-icon">✨</span></div>
+    <h1>Create a Room</h1>
+    <p class="subtitle">Set a debate topic and share the code with participants.</p>
+
+    <div id="alert" class="alert alert-error"></div>
+
+    <div id="step-topic">
+      <div class="form-group">
+        <label for="topic">Debate Topic</label>
+        <input type="text" id="topic" placeholder="e.g. Social media does more harm than good" maxlength="200" />
+      </div>
+
+      <div class="form-group">
+        <label for="creator-name">Your Name</label>
+        <input type="text" id="creator-name" placeholder="e.g. Alex" maxlength="40" />
+      </div>
+
+      <div class="form-group">
+        <label>Your Side</label>
+        <div class="side-selector">
+          <button class="side-btn" data-side="for" onclick="selectSide('for')">👍 FOR</button>
+          <button class="side-btn" data-side="against" onclick="selectSide('against')">👎 AGAINST</button>
+          <button class="side-btn" data-side="audience" onclick="selectSide('audience')">👀 Audience</button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="create-btn" onclick="createRoom()">
+        Create Room
+      </button>
+    </div>
+
+    <div id="step-code" style="display:none;">
+      <p class="subtitle" style="margin-bottom: 16px;">Room created! Share this code with others:</p>
+      <div class="room-code-box">
+        <div class="room-code-label">Room Code</div>
+        <div class="room-code-value" id="display-code">——</div>
+      </div>
+      <p style="font-size:0.82rem; color:#888; text-align:center; margin-bottom:20px;">
+        Anyone with this code can join your debate room — no sign-up needed.
+      </p>
+      <button class="btn btn-primary" onclick="goToRoom()">
+        Enter Room →
+      </button>
+      <button class="btn btn-ghost" style="margin-top:10px;" onclick="copyCode()">
+        📋 Copy Code
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let selectedSide = null;
+    let roomCode = null;
+    let participantId = null;
+    let participantName = null;
+
+    function selectSide(side) {
+      selectedSide = side;
+      document.querySelectorAll('.side-btn').forEach(b => {
+        b.classList.remove('active-for', 'active-against', 'active-audience');
+      });
+      document.querySelector(`[data-side="${side}"]`).classList.add(`active-${side}`);
+    }
+
+    function showAlert(msg) {
+      const el = document.getElementById('alert');
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+    function hideAlert() {
+      document.getElementById('alert').classList.remove('show');
+    }
+
+    async function createRoom() {
+      const topic = document.getElementById('topic').value.trim();
+      const name = document.getElementById('creator-name').value.trim();
+
+      if (!topic) return showAlert('Please enter a debate topic.');
+      if (!name) return showAlert('Please enter your name.');
+      if (!selectedSide) return showAlert('Please pick a side.');
+
+      hideAlert();
+      const btn = document.getElementById('create-btn');
+      btn.innerHTML = '<span class="spinner"></span>Creating…';
+      btn.disabled = true;
+
+      try {
+        // Create room
+        const roomRes = await fetch('/api/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic })
+        });
+        if (!roomRes.ok) throw new Error('Failed to create room');
+        const room = await roomRes.json();
+        roomCode = room.code;
+
+        // Join room as creator
+        const joinRes = await fetch(`/api/rooms/${roomCode}/join`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, side: selectedSide })
+        });
+        if (!joinRes.ok) throw new Error('Failed to join room');
+        const participant = await joinRes.json();
+        participantId = participant.id;
+        participantName = name;
+
+        // Save session
+        sessionStorage.setItem(`debate_${roomCode}`, JSON.stringify({
+          participantId, name, side: selectedSide
+        }));
+
+        // Show code
+        document.getElementById('step-topic').style.display = 'none';
+        document.getElementById('display-code').textContent = roomCode;
+        document.getElementById('step-code').style.display = 'block';
+      } catch (e) {
+        showAlert('Something went wrong. Please try again.');
+        btn.innerHTML = 'Create Room';
+        btn.disabled = false;
+      }
+    }
+
+    function goToRoom() {
+      window.location.href = `/room.html?code=${roomCode}`;
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(roomCode).then(() => {
+        const btn = event.target;
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy Code', 2000);
+      });
+    }
+  </script>
+</body>
+</html>
